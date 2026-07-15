@@ -1,0 +1,24 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+
+# Runtime artifacts
+output/
+.cache/
+vs_id.txt
+*.png
+scouting_report_*.txt
+
+# Eval results
+evals/results/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

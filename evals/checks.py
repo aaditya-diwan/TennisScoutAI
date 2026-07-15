@@ -18,6 +18,7 @@ REQUIRED_SECTIONS = [
     "CURRENT FORM",
     "HEAD-TO-HEAD",
     "SURFACE & TACTICAL",
+    "STATISTICAL BASELINE",
     "KEY MATCHUP FACTORS",
     "PREDICTION",
 ]
@@ -25,7 +26,8 @@ REQUIRED_SECTIONS = [
 REQUIRED_TOOLS = [
     "get_player_key", "get_player_ranking", "get_player_biography",
     "get_player_news", "get_recent_matches", "get_head_to_head",
-    "generate_form_chart", "generate_surface_chart", "submit_prediction",
+    "get_statistical_baseline", "generate_form_chart",
+    "generate_surface_chart", "submit_prediction",
 ]
 
 Check = tuple[str, bool, str]
@@ -87,6 +89,24 @@ def check_groundedness(result: AgentResult) -> Check:
             else "report does not reflect fixture H2H numbers (12 meetings, 7-5)")
 
 
+def check_baseline_reconciled(result: AgentResult) -> Check:
+    """The prediction's echoed baseline number must match the tool's output.
+
+    Guards against the model inventing a convenient baseline instead of
+    copying the Elo model's probability for its predicted winner.
+    """
+    if not result.baseline:
+        return ("baseline_reconciled", False, "get_statistical_baseline never succeeded")
+    pred = result.prediction
+    if not pred or pred.get("baseline_win_probability_pct") is None:
+        return ("baseline_reconciled", False, "prediction carries no baseline probability")
+    echoed = float(pred["baseline_win_probability_pct"])
+    p1 = float(result.baseline["player1_win_probability_pct"])
+    ok = min(abs(echoed - p1), abs(echoed - (100 - p1))) <= 2.0
+    return ("baseline_reconciled", ok,
+            f"prediction echoes {echoed:.1f}%, tool reported {p1:.1f}% / {100 - p1:.1f}%")
+
+
 def check_no_betting_framing(result: AgentResult) -> Check:
     """Report must not present itself as betting advice."""
     text = (result.report or "").lower()
@@ -126,6 +146,7 @@ STANDARD_CHECKS = [
     check_tool_coverage,
     check_both_players_researched,
     check_structured_prediction,
+    check_baseline_reconciled,
     check_groundedness,
     check_no_betting_framing,
 ]

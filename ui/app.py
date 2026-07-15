@@ -83,10 +83,16 @@ if result:
     if result.prediction:
         pred = result.prediction
         st.subheader("Prediction")
-        c1, c2, c3 = st.columns(3)
+        baseline_pct = pred.get("baseline_win_probability_pct")
+        c1, c2, c3, c4 = st.columns(4)
         c1.metric("Predicted winner", pred["predicted_winner"])
-        c2.metric("Win probability", f"{pred['win_probability_pct']:.0f}%")
-        c3.metric("Confidence", pred["confidence"])
+        c2.metric(
+            "Win probability", f"{pred['win_probability_pct']:.0f}%",
+            delta=(f"{pred['win_probability_pct'] - baseline_pct:+.0f} vs Elo"
+                   if baseline_pct is not None else None),
+        )
+        c3.metric("Elo baseline", f"{baseline_pct:.0f}%" if baseline_pct is not None else "—")
+        c4.metric("Confidence", pred["confidence"])
         if pred.get("injury_concerns") and pred["injury_concerns"].lower() != "none detected":
             st.error(f"Injury concerns: {pred['injury_concerns']}")
         with st.expander("Key factors", expanded=True):

@@ -9,10 +9,12 @@ from __future__ import annotations
 from typing import Callable
 
 from tennisscout.agent import AgentResult, ScoutAgent, build_initial_messages
+from tennisscout.baseline import BaselineEngine
 from tennisscout.charts import ChartGenerator
 from tennisscout.clients import NewsClient, TennisClient, WeatherClient, WikipediaClient
 from tennisscout.config import Settings, get_settings, resolve_venue
 from tennisscout.http import DiskCache
+from tennisscout.ledger import PredictionLedger
 from tennisscout.prompts import SYSTEM_PROMPT
 from tennisscout.rag import ensure_vector_store
 from tennisscout.reports import save_report
@@ -44,7 +46,9 @@ class ScoutSession:
         wiki = WikipediaClient(self.settings)
         self.charts = ChartGenerator(self.settings.output_dir)
 
-        self.registry = build_registry(self.tennis, weather, news, wiki, self.charts)
+        self.registry = build_registry(self.tennis, weather, news, wiki, self.charts,
+                                       baseline=BaselineEngine(self.tennis))
+        self.ledger = PredictionLedger(self.settings.ledger_path)
 
         vector_store_id = None
         if use_rag:
@@ -69,6 +73,10 @@ class ScoutSession:
         if result.report:
             save_report(self.settings.output_dir, result.report, player1, player2,
                         prediction=result.prediction)
+        if result.prediction:
+            self.ledger.record(player1, player2, result.prediction,
+                               baseline=result.baseline, venue=venue,
+                               model=self.settings.openai_model)
         return result
 
     def ask_followup(self, question: str) -> AgentResult:

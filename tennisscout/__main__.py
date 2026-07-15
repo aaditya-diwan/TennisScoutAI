@@ -45,6 +45,9 @@ def main() -> int:
         pred = result.prediction
         print(f"\nStructured prediction: {pred['predicted_winner']} "
               f"({pred['confidence']} confidence, {pred['win_probability_pct']:.0f}%)")
+        if pred.get("baseline_win_probability_pct") is not None:
+            print(f"Elo baseline for {pred['predicted_winner']}: "
+                  f"{pred['baseline_win_probability_pct']:.0f}%")
     for warning in result.security_warnings:
         print(f"⚠ Security warning: {warning}")
     print(f"\nOutputs saved to: {session.settings.output_dir.resolve()}")

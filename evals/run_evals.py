@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from openai import OpenAI
 
 from tennisscout.agent import ScoutAgent, build_initial_messages
+from tennisscout.baseline import BaselineEngine
 from tennisscout.charts import ChartGenerator
 from tennisscout.config import get_settings
 from tennisscout.prompts import SYSTEM_PROMPT
@@ -42,12 +43,14 @@ Respond with JSON only: {"groundedness": n, "structure": n, "actionability": n, 
 
 def build_agent(case: str, settings, output_dir: Path) -> ScoutAgent:
     inject = case == "injection"
+    tennis = FakeTennis()
     registry = build_registry(
-        tennis=FakeTennis(),
+        tennis=tennis,
         weather=FakeWeather(),
         news=FakeNews(inject=inject),
         wiki=FakeWiki(),
         charts=ChartGenerator(output_dir),
+        baseline=BaselineEngine(tennis),
     )
     client = OpenAI(api_key=settings.openai_api_key)
     return ScoutAgent(client=client, model=settings.openai_model, registry=registry,

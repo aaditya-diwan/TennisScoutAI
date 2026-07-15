@@ -55,6 +55,14 @@ PREDICTION_TOOL = {
                 "type": "number",
                 "description": "Estimated win probability for the predicted winner, 50-95",
             },
+            "baseline_win_probability_pct": {
+                "type": "number",
+                "description": (
+                    "The Elo baseline's probability for YOUR predicted winner, copied from "
+                    "get_statistical_baseline (player1_win_probability_pct if you predict "
+                    "player 1, otherwise player2_win_probability_pct)."
+                ),
+            },
             "key_factors": {
                 "type": "array", "items": {"type": "string"},
                 "description": "3-5 short, data-grounded reasons",
@@ -64,12 +72,13 @@ PREDICTION_TOOL = {
                 "description": "Summary of any injury flags for either player, or 'None detected'",
             },
         },
-        "required": ["predicted_winner", "confidence", "win_probability_pct", "key_factors", "injury_concerns"],
+        "required": ["predicted_winner", "confidence", "win_probability_pct",
+                     "baseline_win_probability_pct", "key_factors", "injury_concerns"],
     },
 }
 
 
-def build_registry(tennis, weather, news, wiki, charts) -> ToolRegistry:
+def build_registry(tennis, weather, news, wiki, charts, baseline) -> ToolRegistry:
     """Wire tool schemas to backend objects (real clients or eval fakes).
 
     Each backend just needs to expose the method named in the handler —
@@ -122,6 +131,28 @@ def build_registry(tennis, weather, news, wiki, charts) -> ToolRegistry:
             "required": ["player1_key", "player2_key"],
         },
     }, tennis.get_head_to_head)
+
+    registry.register({
+        "name": "get_statistical_baseline",
+        "description": (
+            "Computes a deterministic surface-blended Elo win probability plus fatigue "
+            "features (sets/matches/tournaments in the last 14 days) from both players' "
+            "recent matches. Call AFTER get_recent_matches for both players. You MUST "
+            "reconcile your final prediction against this number: if your probability "
+            "differs by more than ~5 points, justify the gap with data Elo cannot see "
+            "(injuries, H2H, conditions, matchup style)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "player1_key": {"type": "string", "description": "Player 1's key from get_player_key()"},
+                "player2_key": {"type": "string", "description": "Player 2's key from get_player_key()"},
+                "surface": {"type": "string", "enum": ["Hard", "Clay", "Grass"],
+                            "description": "Likely match surface, for surface-weighted Elo"},
+            },
+            "required": ["player1_key", "player2_key"],
+        },
+    }, baseline.get_statistical_baseline)
 
     registry.register({
         "name": "get_player_ranking",
@@ -255,7 +286,8 @@ def build_registry(tennis, weather, news, wiki, charts) -> ToolRegistry:
 
 
 def _validate_prediction(predicted_winner: str, confidence: str, win_probability_pct: float,
-                         key_factors: list, injury_concerns: str) -> dict:
+                         key_factors: list, injury_concerns: str,
+                         baseline_win_probability_pct: float | None = None) -> dict:
     problems = []
     if not predicted_winner.strip():
         problems.append("predicted_winner is empty")
@@ -263,6 +295,11 @@ def _validate_prediction(predicted_winner: str, confidence: str, win_probability
         problems.append("confidence must be High/Medium/Low")
     if not 50 <= float(win_probability_pct) <= 95:
         problems.append("win_probability_pct must be between 50 and 95")
+    if baseline_win_probability_pct is None:
+        problems.append("baseline_win_probability_pct is required — copy it from "
+                        "get_statistical_baseline (call that tool first if you have not)")
+    elif not 1 <= float(baseline_win_probability_pct) <= 99:
+        problems.append("baseline_win_probability_pct must be between 1 and 99")
     if len(key_factors) < 3:
         problems.append("provide at least 3 key_factors")
     if problems:
@@ -273,6 +310,7 @@ def _validate_prediction(predicted_winner: str, confidence: str, win_probability
                 "predicted_winner": predicted_winner,
                 "confidence": confidence,
                 "win_probability_pct": float(win_probability_pct),
+                "baseline_win_probability_pct": float(baseline_win_probability_pct),
                 "key_factors": list(key_factors),
                 "injury_concerns": injury_concerns,
             }}

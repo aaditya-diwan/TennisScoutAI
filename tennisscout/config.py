@@ -40,6 +40,7 @@ class Settings:
 
     cache_ttl_seconds: int = field(default_factory=lambda: int(_env("CACHE_TTL_SECONDS", "3600")))
     output_dir: Path = field(default_factory=lambda: Path(_env("OUTPUT_DIR", "output")))
+    ledger_path: Path = field(default_factory=lambda: Path(_env("LEDGER_PATH", "output/predictions.jsonl")))
     cache_dir: Path = field(default_factory=lambda: Path(_env("CACHE_DIR", ".cache")))
     max_agent_iterations: int = field(default_factory=lambda: int(_env("MAX_AGENT_ITERATIONS", "30")))
 

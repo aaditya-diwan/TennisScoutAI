@@ -29,6 +29,7 @@ class AgentResult:
     trace: list[ToolCallRecord]
     security_warnings: list[str]
     messages: list  # full conversation, reusable for follow-ups
+    baseline: dict | None = None  # last get_statistical_baseline result
 
 
 class ScoutAgent:
@@ -55,6 +56,7 @@ class ScoutAgent:
     def run(self, messages: list) -> AgentResult:
         trace: list[ToolCallRecord] = []
         prediction: dict | None = None
+        baseline: dict | None = None
 
         for _ in range(self.max_iterations):
             response = self.client.responses.create(
@@ -75,6 +77,8 @@ class ScoutAgent:
 
                     if call.name == "submit_prediction" and result.get("status") == "accepted":
                         prediction = result["prediction"]
+                    if call.name == "get_statistical_baseline" and "error" not in result:
+                        baseline = result
 
                     trace.append(ToolCallRecord(
                         name=call.name,
@@ -99,13 +103,14 @@ class ScoutAgent:
                 if prediction is None:
                     warnings.append("Agent finished without submitting a structured prediction.")
                 return AgentResult(report=report, prediction=prediction, trace=trace,
-                                   security_warnings=warnings, messages=messages)
+                                   security_warnings=warnings, messages=messages,
+                                   baseline=baseline)
 
             break  # empty/unknown response shape — bail out
 
         return AgentResult(report=None, prediction=prediction, trace=trace,
                            security_warnings=["Agent loop ended without a final report."],
-                           messages=messages)
+                           messages=messages, baseline=baseline)
 
     @staticmethod
     def _parse_args(raw: str) -> dict:

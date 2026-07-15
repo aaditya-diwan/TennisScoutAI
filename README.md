@@ -18,6 +18,17 @@ and a RAG tactical knowledge base.
 - **Structured predictions** — the agent must call a `submit_prediction` tool
   with validated fields (winner, confidence, probability, factors) before it
   may write the report; the UI renders it as a card and it's saved as JSON.
+- **Elo baseline + reconciliation** — a deterministic surface-blended form-Elo
+  model (`tennisscout/baseline.py`) computes its own win probability and
+  fatigue features (sets/tournaments in the last 14 days) from the same match
+  data; the agent must fetch it via `get_statistical_baseline` and reconcile
+  its prediction against it, which anchors the LLM's probability to an
+  independent number.
+- **Prediction ledger** — every prediction (LLM + Elo) is appended to
+  `output/predictions.jsonl`; `python -m tennisscout.ledger backfill` resolves
+  actual results from the match API and `python -m tennisscout.ledger report`
+  measures calibration (Brier score, probability buckets) — including whether
+  the LLM beats plain Elo.
 - **Eval suite** — fixture-backed fakes let you regression-test the agent
   (report structure, tool coverage, groundedness against known numbers, and a
   red-team injection case with a canary token) plus optional LLM-as-judge.
@@ -58,7 +69,15 @@ streamlit run ui/app.py
 python -m tennisscout "Carlos Alcaraz" "Jannik Sinner" --venue Wimbledon
 ```
 
-Reports, prediction JSON, and charts land in `output/`.
+Reports, prediction JSON, and charts land in `output/`; every prediction is
+also appended to the ledger (`output/predictions.jsonl`).
+
+**Calibration tracking:**
+
+```bash
+python -m tennisscout.ledger backfill   # resolve played matches via the tennis API
+python -m tennisscout.ledger report     # accuracy, Brier scores (LLM vs Elo), calibration buckets
+```
 
 ## Tests and evals
 
@@ -82,6 +101,8 @@ tennisscout/
 ├── http.py          # retrying session + disk TTL cache
 ├── clients/         # tennis, weather, news, wikipedia (all sanitize output)
 ├── tools.py         # OpenAI tool schemas ↔ pluggable backends
+├── baseline.py      # deterministic Elo baseline + fatigue features
+├── ledger.py        # prediction ledger (JSONL) + calibration CLI
 ├── charts.py        # matplotlib chart generation
 ├── prompts.py       # system prompt incl. security policy
 ├── rag.py           # knowledge-base vector store (persistent)
